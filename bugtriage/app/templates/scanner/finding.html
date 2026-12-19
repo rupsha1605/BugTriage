@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% from "scanner/_m.html" import sev, conf, st, csrf %}
+{% block content %}
+<div class="d-flex justify-content-between"><h1 class="h5">Finding #{{ f.id }}: {{ f.title }}</h1>{{ st(f.review_status) }}</div>
+<p>{{ sev(f.effective_severity) }} {{ conf(f.confidence) }} <span class="badge bg-light text-dark border">{{ f.category|replace('_',' ') }}</span>{% if f.needs_review %} <span class="badge bg-light text-dark border">needs human review</span>{% endif %}
+ {% if f.severity_override %}<span class="small text-muted">(engine recommended {{ f.severity }}; overridden: {{ f.override_reason }})</span>{% endif %}</p>
+{% if f.bug_id %}<div class="alert alert-info py-2">Linked to <a href="{{ url_for('bugs.detail', bug_id=f.bug_id) }}">bug #{{ f.bug_id }}</a> ({{ f.bug.status }}).</div>{% endif %}
+{% if f.review_status == 'rejected' %}<div class="alert alert-secondary py-2">False positive: {{ f.review_reason }}</div>{% endif %}
+<div class="row g-3"><div class="col-lg-7">
+  <div class="card card-body mb-3"><h2 class="h6">What was found</h2><p>{{ f.description }}</p>{% if f.expected %}<p class="mb-1"><strong>Expected:</strong> {{ f.expected }}</p>{% endif %}{% if f.observed %}<p class="mb-2"><strong>Observed:</strong> {{ f.observed }}</p>{% endif %}
+    {% if f.steps_list %}<strong>Steps to reproduce</strong><ol class="mb-2">{% for s in f.steps_list %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+    {% if f.remediation %}<p class="mb-0"><strong>Suggested remediation:</strong> {{ f.remediation }}</p>{% endif %}</div>
+  <div class="card card-body mb-3"><h2 class="h6">Affected URLs and evidence ({{ pages }} page(s) in the latest scan)</h2>
+    {% for o in occ %}<div class="border-bottom pb-2 mb-2"><div class="small"><strong>{{ o.url }}</strong> · scan <a href="{{ url_for('scanner.scan', sid=o.scan_id) }}">#{{ o.scan_id }}</a> · {{ o.created_at.strftime('%d %b %Y %H:%M') }} UTC</div>
+      <table class="table table-sm mb-1"><tbody>{% for k, v in o.evidence_data.items() %}<tr><td class="small text-muted" style="width:30%">{{ k|replace('_',' ') }}</td><td class="small">{% if v is mapping or (v is iterable and v is not string) %}{{ v|tojson }}{% else %}{{ v }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+      {% if o.page and o.page.screenshot_path %}<a class="small" href="{{ url_for('scanner.screenshot', pid=o.page_id) }}" target="_blank">View page screenshot</a>{% endif %}</div>{% endfor %}</div>
+  <div class="card card-body mb-3"><h2 class="h6">Audit history</h2><table class="table table-sm mb-0"><tbody>{% for a in f.audit|reverse %}<tr><td class="small text-muted">{{ a.created_at.strftime('%d %b %H:%M') }}</td><td class="small">{{ a.user.name if a.user else 'system' }}</td><td class="small">{{ a.action }}: {{ a.old_value or '–' }} → {{ a.new_value or '–' }}{% if a.note %} ({{ a.note }}){% endif %}</td></tr>{% else %}<tr><td class="small text-muted">No review actions yet.</td></tr>{% endfor %}</tbody></table></div>
+</div><div class="col-lg-5">
+  <div class="card card-body mb-3"><h2 class="h6">Why this severity and confidence</h2>{% for r in f.reasons %}<div class="small mb-1">• {{ r }}</div>{% endfor %}
+    <p class="small text-muted mt-2 mb-0">Rule-based, documented in <code>app/scanner/severity.py</code>. Not machine-learned. First seen in scan #{{ f.first_seen_scan_id }}, last in #{{ f.last_seen_scan_id }}; seen in {{ f.scans_seen }} scan(s), {{ f.occurrence_count }} occurrence(s) in total.</p></div>
+  {% if f.review_status == 'pending' and current_user.role in ['admin','manager','tester'] %}
+  <div class="card card-body mb-3"><h2 class="h6">Possible existing bugs</h2>
+    {% for d in dups %}<div class="mb-2 small"><a href="{{ url_for('bugs.detail', bug_id=d.id) }}">#{{ d.id }} {{ d.title }}</a> · {{ d.status }} · {{ (d.score*100)|round|int }}% · {{ d.why }}
+      <form method="post" action="{{ url_for('scanner.link', fid=f.id) }}">{{ csrf() }}<input type="hidden" name="bug_id" value="{{ d.id }}"><button class="btn btn-sm btn-outline-primary mt-1">Same issue: link</button></form></div>
+    {% else %}<p class="small text-muted mb-1">No similar bug found.</p>{% endfor %}
+    <form method="post" action="{{ url_for('scanner.link', fid=f.id) }}" class="d-flex gap-1">{{ csrf() }}<label class="visually-hidden" for="bug_id">Bug ID</label><input class="form-control form-control-sm" id="bug_id" name="bug_id" type="number" placeholder="Link to bug ID"><button class="btn btn-sm btn-outline-secondary">Link</button></form></div>
+  <form method="post" action="{{ url_for('scanner.confirm', fid=f.id) }}" class="card card-body mb-3">{{ csrf() }}<h2 class="h6">Confirm as a bug</h2>
+    <p class="small text-muted">Priority is calculated by Mode A's engine from these fields. Severity here is the scanner's recommendation; priority is separate.</p>
+    <input type="hidden" name="title" value="{{ f.title }}"><input type="hidden" name="description" value="{{ f.description }}">
+    <input type="hidden" name="steps" value="{{ f.steps_list|join('\n') }}"><input type="hidden" name="expected" value="{{ f.expected }}"><input type="hidden" name="actual" value="{{ f.observed }}">
+    <label class="form-label" for="project_id">Project</label><select class="form-select mb-2" id="project_id" name="project_id">{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if p.id == f.project_id }}>{{ p.name }}</option>{% endfor %}</select>
+    <div class="row"><div class="col-6 mb-2"><label class="form-label" for="category">Category</label><select class="form-select" id="category" name="category">{% for x in ['functional','ui','performance','security','data_loss','outage'] %}<option {{ 'selected' if defaults.category == x }}>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-6 mb-2"><label class="form-label" for="environment">Environment</label><select class="form-select" id="environment" name="environment">{% for x in ['production','staging','dev'] %}<option {{ 'selected' if env == x }}>{{ x }}</option>{% endfor %}</select></div></div>
+    <div class="row">{% for k, l in [('severity','Severity'),('impact','Impact'),('urgency','Urgency'),('reproducibility','Reproducibility')] %}<div class="col-6 mb-2"><label class="form-label" for="{{ k }}">{{ l }} (1-5)</label><select class="form-select" id="{{ k }}" name="{{ k }}">{% for n in range(1,6) %}<option {{ 'selected' if defaults[k] == n }}>{{ n }}</option>{% endfor %}</select></div>{% endfor %}</div>
+    <input type="hidden" name="affected_users" value="0"><button class="btn btn-primary">Confirm bug</button></form>
+  <form method="post" action="{{ url_for('scanner.reject', fid=f.id) }}" class="card card-body mb-3" onsubmit="return confirm('Mark as a false positive?')">{{ csrf() }}<h2 class="h6">Reject as false positive</h2><label class="visually-hidden" for="reason">Reason</label><input class="form-control mb-2" id="reason" name="reason" minlength="5" required placeholder="Reason (required)"><button class="btn btn-sm btn-outline-danger">Reject</button></form>
+  {% endif %}
+  {% if current_user.role in ['admin','manager'] %}<form method="post" action="{{ url_for('scanner.override', fid=f.id) }}" class="card card-body"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2 class="h6">Override severity</h2>
+    <select class="form-select mb-2" name="severity" aria-label="New severity"><option value="">Clear override</option>{% for x in severities %}<option>{{ x }}</option>{% endfor %}</select>
+    <input class="form-control mb-2" name="reason" minlength="5" required placeholder="Reason (required)" aria-label="Reason"><button class="btn btn-sm btn-outline-primary">Save override</button></form>{% endif %}
+</div></div>
+{% endblock %}

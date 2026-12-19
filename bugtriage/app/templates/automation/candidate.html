@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st, csrf %}{% from "_macros.html" import badge %}
+{% block content %}
+{% set a = c.assessment_data %}
+<div class="d-flex justify-content-between"><h1 class="h4">Candidate #{{ c.id }} {{ st(c.status) }}</h1><span class="text-muted small">Not a confirmed bug until a person confirms it</span></div>
+<p>{{ c.title }}<br><span class="small text-muted">{{ c.suite_name }} · {{ c.module }} · {{ c.environment }} · failure type {{ (c.failure_category or '')|replace('_',' ') }} · seen {{ c.occurrences }}× (first {{ c.first_seen.strftime('%d %b %H:%M') }}, last {{ c.last_seen.strftime('%d %b %H:%M') }})</span></p>
+{% if c.bug_id %}<div class="alert alert-info">Linked to <a href="{{ url_for('bugs.detail', bug_id=c.bug_id) }}">bug #{{ c.bug_id }}</a>.</div>{% endif %}
+{% if c.status == 'rejected' %}<div class="alert alert-secondary">False positive: {{ c.review_reason }}</div>{% endif %}
+<div class="row g-3"><div class="col-lg-7">
+  <div class="card card-body mb-3"><h2 class="h6">Summary</h2><p>{{ c.description }}</p>{% if c.expected %}<p class="mb-1"><strong>Expected:</strong> {{ c.expected }}</p>{% endif %}{% if c.actual %}<p class="mb-2"><strong>Actual:</strong> {{ c.actual }}</p>{% endif %}<strong>Steps</strong><pre class="small mb-0" style="white-space:pre-wrap">{{ c.steps }}</pre></div>
+  <div class="card card-body mb-3"><h2 class="h6">Evidence ({{ c.results|length }} failing result(s))</h2><table class="table table-sm mb-0"><tbody>{% for r in c.results|reverse %}<tr><td><a href="{{ url_for('automation.result', rid=r.id) }}">Result #{{ r.id }}</a></td><td class="small">run #{{ r.run_id }}</td><td class="small">{{ r.created_at.strftime('%d %b %H:%M') }}</td><td class="small">{{ 'screenshot' if r.screenshot_path }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if c.status == 'pending' %}
+  <form method="post" action="{{ url_for('automation.confirm', cid=c.id) }}" class="card card-body mb-3">{{ csrf() }}<h2 class="h6">Confirm as a bug</h2>
+    {% if c.unknown_list %}<div class="alert alert-warning py-1 small">Not known from the test: <strong>{{ c.unknown_list|join(', ')|replace('_',' ') }}</strong>. The values below are neutral defaults. Please review them.</div>{% endif %}
+    {% for k,l in [('title','Title')] %}<label class="form-label" for="title">Title</label><input class="form-control mb-2 {{ 'is-invalid' if errors.get('title') }}" id="title" name="title" value="{{ v.get('title', c.title) }}">{% endfor %}
+    <label class="form-label" for="description">Description</label><textarea class="form-control mb-2 {{ 'is-invalid' if errors.get('description') }}" id="description" name="description" rows="3">{{ v.get('description', c.description) }}</textarea>
+    <input type="hidden" name="steps" value="{{ v.get('steps', c.steps) }}"><input type="hidden" name="expected" value="{{ v.get('expected', c.expected or '') }}"><input type="hidden" name="actual" value="{{ v.get('actual', c.actual or '') }}">
+    <div class="row"><div class="col-md-4 mb-2"><label class="form-label" for="project_id">Project</label><select class="form-select" id="project_id" name="project_id">{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if (v.get('project_id') or c.project_id)|string == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4 mb-2"><label class="form-label" for="category">Category</label><select class="form-select" id="category" name="category">{% for x in ['functional','ui','performance','security','data_loss','outage'] %}<option {{ 'selected' if (v.get('category') or c.category)==x }}>{{ x }}</option>{% endfor %}</select></div>
+    <div class="col-md-4 mb-2"><label class="form-label" for="environment">Environment</label><select class="form-select" id="environment" name="environment">{% for x in ['production','staging','dev'] %}<option {{ 'selected' if (v.get('environment') or c.environment)==x }}>{{ x }}</option>{% endfor %}</select></div></div>
+    <div class="row">{% for k,l in [('severity','Severity'),('impact','Impact'),('urgency','Urgency'),('reproducibility','Reproducibility')] %}<div class="col-6 col-md-3 mb-2"><label class="form-label" for="{{ k }}">{{ l }}{% if k in c.unknown_list %} <span class="text-warning-emphasis">(default)</span>{% endif %}</label><select class="form-select" id="{{ k }}" name="{{ k }}">{% for n in range(1,6) %}<option {{ 'selected' if (v.get(k) or c[k])|string == n|string }}>{{ n }}</option>{% endfor %}</select></div>{% endfor %}</div>
+    <label class="form-label" for="affected_users">Affected users (unknown = 0)</label><input class="form-control mb-3" id="affected_users" name="affected_users" type="number" min="0" value="{{ v.get('affected_users', 0) }}">
+    {% if errors %}<div class="alert alert-danger py-1 small">{% for m in errors.values() %}{{ m }} {% endfor %}</div>{% endif %}
+    <button class="btn btn-primary">Confirm bug</button></form>
+  {% endif %}
+</div><div class="col-lg-5">
+  <div class="card card-body mb-3"><h2 class="h6">Suggested priority {{ badge(c.suggested_priority) }} <span class="text-muted">{{ c.priority_score }} / 5</span></h2>
+    <p class="small text-muted">Rule-based score from the same engine as manual bugs. It is a recommendation, not a decision.</p>
+    <table class="table table-sm"><tbody>{% for f in a.get('factors', []) %}<tr><td>{{ f.name }}</td><td>{{ f.value }}</td><td>{{ f.points }}</td></tr>{% endfor %}</tbody></table>
+    {% for e in a.get('escalations', []) %}<div class="alert alert-warning py-1 small mb-1">{{ e }}</div>{% endfor %}<p class="small mt-2 mb-0">{{ a.get('action', '') }}</p></div>
+  <div class="card card-body mb-3"><h2 class="h6">Possible duplicates</h2>
+    {% for d in c.dup_list %}<div class="mb-2"><a href="{{ url_for('bugs.detail', bug_id=d.id) }}">#{{ d.id }} {{ d.title }}</a><div class="small text-muted">{{ d.status }} · {{ d.priority }} · {{ (d.score*100)|round|int }}% · {{ d.why }}</div>
+      {% if c.status == 'pending' and current_user.role in ['admin','manager','tester'] %}<form method="post" action="{{ url_for('automation.link', cid=c.id) }}">{{ csrf() }}<input type="hidden" name="bug_id" value="{{ d.id }}"><button class="btn btn-sm btn-outline-primary">This is the same bug: link</button></form>{% endif %}</div>
+    {% else %}<p class="small text-muted mb-0">No similar bug found.</p>{% endfor %}
+    {% if c.status == 'pending' and current_user.role in ['admin','manager','tester'] %}<form method="post" action="{{ url_for('automation.link', cid=c.id) }}" class="d-flex gap-1 mt-2">{{ csrf() }}<label class="visually-hidden" for="bug_id">Bug ID</label><input class="form-control form-control-sm" id="bug_id" name="bug_id" type="number" placeholder="Link to bug ID"><button class="btn btn-sm btn-outline-secondary">Link</button></form>{% endif %}</div>
+  {% if c.status == 'pending' and current_user.role in ['admin','manager','tester'] %}<form method="post" action="{{ url_for('automation.reject', cid=c.id) }}" class="card card-body" onsubmit="return confirm('Mark as a false positive?')">{{ csrf() }}<h2 class="h6">Reject as false positive</h2><label class="visually-hidden" for="reason">Reason</label><input class="form-control mb-2" id="reason" name="reason" placeholder="Reason (required)" minlength="5" required><button class="btn btn-sm btn-outline-danger">Reject</button></form>{% endif %}
+</div></div>
+{% endblock %}

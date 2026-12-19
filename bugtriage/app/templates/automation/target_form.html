@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_macros.html" import field %}
+{% block content %}
+<h1 class="h4">{{ 'Edit' if t else 'Add' }} test target</h1>
+<form method="post" class="card card-body"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field('name','Name',v,errors,bug=t) }}{{ field('base_url','Application URL (e.g. http://127.0.0.1:5001)',v,errors,bug=t) }}
+  <div class="row"><div class="col-md-4 mb-3"><label class="form-label" for="project_id">Project</label><select class="form-select" id="project_id" name="project_id">{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if (v.get('project_id') or (t.project_id if t else ''))|string == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-4 mb-3"><label class="form-label" for="environment">Environment</label><select class="form-select" id="environment" name="environment">{% for e in ['local','development','staging'] %}<option {{ 'selected' if (v.get('environment') or (t.environment if t else 'local'))==e }}>{{ e }}</option>{% endfor %}</select></div></div>
+  <div class="row"><div class="col-md-4">{{ field('timeout_ms','Timeout per test (ms)',{'timeout_ms': v.get('timeout_ms', t.timeout_ms if t else 15000)},errors,'number') }}</div>
+  <div class="col-md-4">{{ field('retries','Retries (0-3)',{'retries': v.get('retries', t.retries if t else 1)},errors,'number') }}</div></div>
+  <div class="form-check mb-3"><input class="form-check-input {{ 'is-invalid' if errors.get('authorized') }}" type="checkbox" id="authorized" name="authorized" {{ 'checked' if v.get('authorized') or (t and t.authorized and not v) }}>
+    <label class="form-check-label" for="authorized">I own this application or have permission to run automated tests against it.</label>
+    {% if errors.get('authorized') %}<div class="invalid-feedback">{{ errors['authorized'] }}</div>{% endif %}</div>
+  <button class="btn btn-primary">Save target</button></form>
+{% endblock %}

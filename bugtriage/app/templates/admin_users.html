@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4">Users and roles</h1>
+<table class="table bg-white"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>
+<form method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ u.id }}">
+<select name="role" class="form-select form-select-sm" aria-label="Role for {{ u.name }}">
+{% for r in ['admin','manager','developer','tester'] %}<option {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}</select>
+<button class="btn btn-sm btn-outline-primary">Save</button></form></td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

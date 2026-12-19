@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4">Developer workload</h1>
+<table class="table bg-white"><thead><tr><th>Developer</th><th>Unresolved</th><th>Critical</th><th>Overdue</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.dev.name }}</td><td>{{ r.open }}</td><td>{{ r.critical }}</td><td>{{ r.overdue }}</td></tr>
+{% else %}<tr><td colspan="4" class="text-muted">No developers yet. Ask an admin to assign the developer role.</td></tr>{% endfor %}</tbody></table>
+<h2 class="h5 mt-4">Unassigned ({{ unassigned|length }})</h2>
+<ul>{% for b in unassigned %}<li><a href="{{ url_for('bugs.detail', bug_id=b.id) }}">#{{ b.id }} {{ b.title }}</a> ({{ b.effective_priority }})</li>{% endfor %}</ul>
+{% endblock %}

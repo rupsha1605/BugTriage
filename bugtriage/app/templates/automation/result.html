@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st, csrf %}
+{% block content %}
+<h1 class="h4">{{ r.case_name }} {{ st(r.status) }}</h1>
+<p class="text-muted small">Run <a href="{{ url_for('automation.run_detail', rid=r.run_id) }}">#{{ r.run_id }}</a> · {{ r.run.suite.name }} · {{ r.module }} · {{ r.scenario }} · {{ r.created_at.strftime('%d %b %Y %H:%M:%S') }} UTC · {{ r.duration_ms }} ms · {{ r.attempts }} attempt(s)<br>
+Environment {{ r.run.environment }} · {{ r.run.browser or 'HTTP checks' }} · {{ r.run.platform or '' }}</p>
+{% if r.category %}<p><strong>Failure type:</strong> {{ r.category|replace('_',' ') }}
+{% if r.category == 'flaky' %} (failed at first, then passed on retry: not treated as a defect){% elif r.category in ['environment','configuration','test_error'] %} (not an application defect candidate: check the environment, the configuration or the test itself){% endif %}</p>{% endif %}
+<div class="row g-3">
+<div class="col-lg-7">
+  {% if r.error_message %}<div class="card card-body mb-3"><h2 class="h6">Error</h2><p>{{ r.error_message }}</p>{% if r.expected %}<p class="mb-1"><strong>Expected:</strong> {{ r.expected }}</p>{% endif %}{% if r.actual %}<p class="mb-0"><strong>Actual:</strong> {{ r.actual }}</p>{% endif %}</div>{% endif %}
+  <div class="card card-body mb-3"><h2 class="h6">Steps executed</h2><ol class="mb-0">{% for s in r.steps_list %}<li>{{ s }}</li>{% else %}<li class="text-muted">None recorded.</li>{% endfor %}</ol></div>
+  {% if r.screenshot_path %}<div class="card card-body mb-3"><h2 class="h6">Screenshot at failure</h2><img class="img-fluid border" src="{{ url_for('automation.screenshot', rid=r.id) }}" alt="Screenshot of the page when the test failed"></div>{% endif %}
+  {% if r.stack_trace %}<div class="card card-body mb-3"><h2 class="h6">Stack trace</h2><pre class="small mb-0" style="white-space:pre-wrap">{{ r.stack_trace }}</pre></div>{% endif %}
+</div>
+<div class="col-lg-5">
+  <div class="card card-body mb-3"><h2 class="h6">Context</h2><p class="small mb-0">Page URL: {{ r.page_url or 'unknown' }}</p></div>
+  <div class="card card-body mb-3"><h2 class="h6">Browser console errors</h2>{% for c in r.console_list %}<div class="small">{{ c }}</div>{% else %}<p class="small text-muted mb-0">None captured.</p>{% endfor %}</div>
+  <div class="card card-body mb-3"><h2 class="h6">Failed network requests</h2>{% for n in r.network_list %}<div class="small">{{ n.method }} {{ n.url }} → {{ n.status or n.failure }}</div>{% else %}<p class="small text-muted mb-0">None captured.</p>{% endfor %}</div>
+  <div class="card card-body"><h2 class="h6">Links</h2>
+    {% if r.candidate_id %}<a href="{{ url_for('automation.candidate', cid=r.candidate_id) }}">Candidate #{{ r.candidate_id }}</a>{% endif %}
+    {% if r.bug_id %}<a href="{{ url_for('bugs.detail', bug_id=r.bug_id) }}">Bug #{{ r.bug_id }}</a>{% endif %}
+    {% if not r.candidate_id and not r.bug_id %}<span class="text-muted small">No candidate or bug.</span>{% endif %}
+    {% if current_user.role in ['admin','manager','tester','developer'] and r.case %}<form method="post" action="{{ url_for('automation.rerun', rid=r.id) }}" class="mt-2">{{ csrf() }}<button class="btn btn-sm btn-outline-primary">Re-run this test</button></form>{% endif %}</div>
+</div></div>
+{% endblock %}

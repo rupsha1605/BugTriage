@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st %}
+{% block content %}
+<h1 class="h4">Run #{{ run.id }} · {{ run.suite.name }} {{ st(run.status) }}</h1>
+<p class="text-muted small">{{ run.base_url }} · {{ run.environment }} · {{ run.browser or 'HTTP checks only' }} · {{ run.platform or '' }}{% if run.retest_bug_id %} · retest for <a href="{{ url_for('bugs.detail', bug_id=run.retest_bug_id) }}">bug #{{ run.retest_bug_id }}</a>{% endif %}</p>
+{% if run.error_detail %}<div class="alert alert-danger">Run failed to execute: {{ run.error_detail }}</div>{% endif %}
+<div class="progress mb-3" role="progressbar" aria-label="Progress"><div class="progress-bar" id="bar" style="width:{{ (100*run.done/run.total) if run.total else 0 }}%">{{ run.done }}/{{ run.total }}</div></div>
+<div class="mb-3">Passed <strong>{{ run.passed }}</strong> · Failed <strong>{{ run.failed }}</strong> · Flaky <strong>{{ run.flaky }}</strong> · Skipped <strong>{{ run.skipped }}</strong>{% if run.duration_s is not none %} · {{ run.duration_s }} s{% endif %}</div>
+<table class="table bg-white align-middle"><thead><tr><th>Test</th><th>Result</th><th>Failure type</th><th>Attempts</th><th>Time</th><th>Candidate / bug</th></tr></thead><tbody>
+{% for r in run.results %}<tr><td><a href="{{ url_for('automation.result', rid=r.id) }}">{{ r.case_name }}</a><div class="small text-muted">{{ r.module }}</div></td><td>{{ st(r.status) }}</td><td class="small">{{ (r.category or '')|replace('_',' ') }}</td><td>{{ r.attempts }}</td><td>{{ r.duration_ms }} ms</td>
+<td class="small">{% if r.candidate_id %}<a href="{{ url_for('automation.candidate', cid=r.candidate_id) }}">candidate #{{ r.candidate_id }}</a> {% endif %}{% if r.bug_id %}<a href="{{ url_for('bugs.detail', bug_id=r.bug_id) }}">bug #{{ r.bug_id }}</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="text-center text-muted py-3">No results yet.</td></tr>{% endfor %}</tbody></table>
+{% if run.status in ['queued','running'] %}<script>const t=setInterval(async()=>{const r=await fetch('{{ url_for("automation.run_status", rid=run.id) }}');if(!r.ok)return;const d=await r.json();
+document.getElementById('bar').style.width=(d.total?100*d.done/d.total:0)+'%';document.getElementById('bar').textContent=d.done+'/'+d.total;if(d.status!=='queued'&&d.status!=='running'){clearInterval(t);location.reload()}},1500)</script>{% endif %}
+{% endblock %}

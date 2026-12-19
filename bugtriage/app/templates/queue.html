@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="h4">Priority queue</h1>
+<p class="text-muted">Unresolved bugs ranked by recommended priority. Scores are recommendations; a manager can override them.</p>
+<table class="table bg-white align-middle"><thead><tr><th>#</th><th>Bug</th><th>Priority</th><th>Score</th><th>Why</th><th>Suggested action</th><th>SLA</th></tr></thead><tbody>
+{% for b, a in rows %}<tr>
+<td>{{ loop.index }}</td><td><a href="{{ url_for('bugs.detail', bug_id=b.id) }}">#{{ b.id }} {{ b.title }}</a><div class="small text-muted">{{ b.assignee.name if b.assignee else 'Unassigned' }}</div></td>
+<td>{{ badge(a.effective) }}</td><td>{{ a.score }}</td>
+<td class="small">{% for f in (a.factors | sort(attribute='points', reverse=true))[:2] %}{{ f.name }} {{ f.value }}{{ ', ' if not loop.last }}{% endfor %}
+{% for e in a.escalations %}<div class="text-danger">{{ e }}</div>{% endfor %}</td>
+<td class="small">{{ a.action }}</td>
+<td class="small">{% if a.overdue %}<span class="text-danger">Overdue</span>{% else %}Due {{ a.sla_due.strftime('%d %b %H:%M') }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="text-center text-muted py-4">No unresolved bugs.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

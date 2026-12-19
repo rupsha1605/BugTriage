@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "scanner/_m.html" import sev, st %}
+{% block content %}
+<h1 class="h4">Website findings</h1>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3"><select class="form-select" name="origin" aria-label="Website"><option value="">All websites</option>{% for o in origins %}<option {{ 'selected' if args.get('origin')==o }}>{{ o }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="severity" aria-label="Severity"><option value="">Any severity</option>{% for x in severities %}<option {{ 'selected' if args.get('severity')==x }}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="category" aria-label="Category"><option value="">Any category</option>{% for x in cats %}<option {{ 'selected' if args.get('category')==x }}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><select class="form-select" name="confidence" aria-label="Confidence"><option value="">Conf.</option>{% for x in ['High','Medium','Low'] %}<option {{ 'selected' if args.get('confidence')==x }}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="review_status" aria-label="Review"><option value="">Any review</option>{% for x in ['pending','confirmed','linked','rejected'] %}<option {{ 'selected' if args.get('review_status')==x }}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="bug_status" aria-label="Bug status"><option value="">Any bug status</option>{% for x in ['Open','Triaged','In Progress','Resolved','Closed','Reopened'] %}<option {{ 'selected' if args.get('bug_status')==x }}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="visually-hidden" for="date_from">From</label><input class="form-control" id="date_from" type="date" name="date_from" value="{{ args.get('date_from','') }}"></div>
+  <div class="col-md-3"><label class="visually-hidden" for="date_to">To</label><input class="form-control" id="date_to" type="date" name="date_to" value="{{ args.get('date_to','') }}"></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Filter</button></div></form>
+<table class="table bg-white align-middle"><thead><tr><th>Severity</th><th>Conf.</th><th>Finding</th><th>Website</th><th>Seen</th><th>Review</th><th>Bug</th></tr></thead><tbody>
+{% for f in rows %}<tr><td>{{ sev(f.effective_severity) }}</td><td class="small">{{ f.confidence }}</td><td><a href="{{ url_for('scanner.finding', fid=f.id) }}">{{ f.title }}</a><div class="small text-muted">{{ f.category|replace('_',' ') }}</div></td><td class="small">{{ f.origin }}</td>
+<td class="small">{{ f.scans_seen }} scan(s), {{ f.occurrence_count }} occ.</td><td>{{ st(f.review_status) }}</td><td class="small">{% if f.bug %}<a href="{{ url_for('bugs.detail', bug_id=f.bug_id) }}">#{{ f.bug_id }}</a> {{ f.bug.status }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="text-center text-muted py-3">No findings match.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% macro badge(level) %}
+{% set c = {'Critical':'danger','High':'warning text-dark','Medium':'info text-dark','Low':'secondary'}[level] %}
+<span class="badge bg-{{ c }}">{{ level }}</span>
+{% endmacro %}
+{% macro field(name, label, v, errors, type='text', bug=None) %}
+<div class="mb-3">
+  <label class="form-label" for="{{ name }}">{{ label }}</label>
+  <input class="form-control {{ 'is-invalid' if errors.get(name) }}" id="{{ name }}" name="{{ name }}" type="{{ type }}"
+         value="{{ v.get(name, bug[name] if bug else '') }}">
+  {% if errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+</div>
+{% endmacro %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4">{{ 'Edit' if c else 'Add' }} test in {{ s.name }}</h1>
+<form method="post" class="card card-body"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label" for="name">Name</label><input class="form-control {{ 'is-invalid' if errors.get('name') }}" id="name" name="name" value="{{ v.get('name', c.name if c else '') }}">{% if errors.get('name') %}<div class="invalid-feedback">{{ errors['name'] }}</div>{% endif %}</div>
+  <div class="row"><div class="col-md-6 mb-3"><label class="form-label" for="scenario">Scenario</label><select class="form-select {{ 'is-invalid' if errors.get('scenario') }}" id="scenario" name="scenario">{% for k, sc in scenarios.items() %}<option value="{{ k }}" data-ex="{{ sc.example|tojson|forceescape }}" {{ 'selected' if (v.get('scenario') or (c.scenario if c else 'http_flow')) == k }}>{{ sc.label }} [{{ sc.kind }}]</option>{% endfor %}</select></div>
+  <div class="col-md-6 mb-3"><label class="form-label" for="module">Affected module</label><input class="form-control" id="module" name="module" value="{{ v.get('module', c.module if c else 'General') }}"></div></div>
+  <div class="mb-3"><label class="form-label" for="description">Description</label><input class="form-control" id="description" name="description" value="{{ v.get('description', c.description if c and c.description else '') }}"></div>
+  <div class="mb-1"><label class="form-label" for="params">Parameters (JSON)</label><textarea class="form-control font-monospace {{ 'is-invalid' if errors.get('params') }}" id="params" name="params" rows="10">{{ v.get('params', c.params if c else '{}') }}</textarea>{% if errors.get('params') %}<div class="invalid-feedback">{{ errors['params'] }}</div>{% endif %}</div>
+  <button type="button" class="btn btn-link btn-sm p-0 mb-3 text-start" id="ex">Fill with an example for the selected scenario</button>
+  <p class="small text-muted">Optional keys on any test: <code>severity</code>, <code>impact</code>, <code>urgency</code>, <code>reproducibility</code> (1-5), <code>affected_users</code>, <code>bug_category</code>. Passwords are never stored: use <code>password_env</code> to name an environment variable.</p>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="enabled" name="enabled" {{ 'checked' if (not c and not v) or (c and c.enabled and not v) or v.get('enabled') }}><label class="form-check-label" for="enabled">Enabled</label></div>
+  <button class="btn btn-primary">Save test</button></form>
+<script>document.getElementById('ex').onclick=()=>{const o=document.getElementById('scenario').selectedOptions[0];document.getElementById('params').value=JSON.stringify(JSON.parse(o.dataset.ex),null,1)}</script>
+{% endblock %}

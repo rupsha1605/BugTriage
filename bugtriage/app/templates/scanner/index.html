@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "scanner/_m.html" import st, csrf %}
+{% block content %}
+<h1 class="h4">Scan a website</h1>
+<p class="text-muted">Enter the address of a website <strong>you own or have explicit permission to test</strong>. The scanner discovers pages, runs safe checks, rates each finding and reports what it could not test. It never submits forms and never follows links to other websites.</p>
+<form method="post" action="{{ url_for('scanner.start') }}" class="card card-body mb-4">{{ csrf() }}
+  <div class="row g-2 align-items-start">
+    <div class="col-md-8"><label class="form-label" for="url">Website URL</label>
+      <input class="form-control {{ 'is-invalid' if errors.get('url') }}" id="url" name="url" type="text" placeholder="https://example.com" value="{{ v.get('url','') }}" required>
+      {% if errors.get('url') %}<div class="invalid-feedback">{{ errors['url'] }}</div>{% endif %}</div>
+    <div class="col-md-4"><label class="form-label" for="profile">Scan profile</label>
+      <select class="form-select" id="profile" name="profile"><option value="quick" {{ 'selected' if v.get('profile','quick')=='quick' }}>Quick Scan (fewer pages, core checks)</option><option value="comprehensive" {{ 'selected' if v.get('profile')=='comprehensive' }}>Comprehensive Scan (adds accessibility, forms, buttons)</option></select></div></div>
+  <div class="row g-2 mt-1">
+    <div class="col-md-3"><label class="form-label" for="project_id">Project</label><select class="form-select {{ 'is-invalid' if errors.get('project_id') }}" id="project_id" name="project_id">{% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if v.get('project_id')|string==p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label" for="environment">Environment</label><select class="form-select" id="environment" name="environment">{% for e in ['production','staging','dev'] %}<option {{ 'selected' if v.get('environment','production')==e }}>{{ e }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label" for="max_pages">Max pages (optional)</label><input class="form-control {{ 'is-invalid' if errors.get('max_pages') }}" id="max_pages" name="max_pages" type="number" min="1" max="100" value="{{ v.get('max_pages','') }}" placeholder="10 / 30"></div>
+    <div class="col-md-3"><label class="form-label" for="max_depth">Crawl depth (optional)</label><input class="form-control {{ 'is-invalid' if errors.get('max_depth') }}" id="max_depth" name="max_depth" type="number" min="0" max="5" value="{{ v.get('max_depth','') }}" placeholder="2 / 3"></div></div>
+  <details class="mt-3"><summary>Authentication (only for sites you are authorized to log in to)</summary>
+    <p class="small text-muted mt-2">The password is never typed or stored here. Put it in an environment variable on the server and enter that variable's <em>name</em>.</p>
+    <div class="row g-2">{% for k,l in [('login_url','Login page URL'),('username','Username'),('password_env','Password environment variable name'),('username_selector','Username field selector'),('password_selector','Password field selector'),('submit_selector','Submit button selector')] %}
+    <div class="col-md-4"><label class="form-label" for="{{ k }}">{{ l }}</label><input class="form-control" id="{{ k }}" name="{{ k }}" value="{{ v.get(k,'') }}"></div>{% endfor %}</div>
+    {% if errors.get('auth') %}<div class="text-danger small mt-1">{{ errors['auth'] }}</div>{% endif %}
+    <div class="mt-2"><label class="form-label" for="page_timeout_ms">Page timeout (ms)</label><input class="form-control w-auto" id="page_timeout_ms" name="page_timeout_ms" type="number" value="{{ v.get('page_timeout_ms','15000') }}"></div></details>
+  <div class="form-check mt-3"><input class="form-check-input {{ 'is-invalid' if errors.get('authorized') }}" type="checkbox" id="authorized" name="authorized">
+    <label class="form-check-label" for="authorized">I own this website or have explicit permission to run automated tests against it.</label>
+    {% if errors.get('authorized') %}<div class="invalid-feedback">{{ errors['authorized'] }}</div>{% endif %}</div>
+  <div><button class="btn btn-primary mt-3">Scan Website</button></div></form>
+<h2 class="h5">Scan history</h2>
+<table class="table bg-white align-middle"><thead><tr><th>#</th><th>Website</th><th>Profile</th><th>Status</th><th>Pages</th><th>Findings</th><th>Started</th></tr></thead><tbody>
+{% for s in scans %}<tr><td><a href="{{ url_for('scanner.scan', sid=s.id) }}">#{{ s.id }}</a></td><td>{{ s.target_url }}</td><td>{{ s.profile }}</td><td>{{ st(s.status) }}</td><td>{{ s.pages_scanned }}/{{ s.pages_discovered }}</td><td>{{ s.findings_count }}</td><td class="small">{{ s.created_at.strftime('%d %b %H:%M') }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-center text-muted py-3">No scans yet.</td></tr>{% endfor %}</tbody></table>
+<p><a href="{{ url_for('scanner.findings') }}">Browse and filter all findings</a></p>
+{% endblock %}

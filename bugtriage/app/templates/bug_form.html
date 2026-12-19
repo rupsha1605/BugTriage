@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block content %}
+<h1 class="h4">{{ 'Edit bug #%d' % bug.id if bug else 'Report a bug' }}</h1>
+<form method="post" class="card card-body" id="bugform">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field('title', 'Title', v, errors, bug=bug) }}
+  <div id="dups" class="alert alert-warning d-none" role="status"></div>
+  <div class="mb-3"><label class="form-label" for="description">Description</label>
+    <textarea class="form-control {{ 'is-invalid' if errors.get('description') }}" id="description" name="description" rows="4">{{ v.get('description', bug.description if bug else '') }}</textarea>
+    {% if errors.get('description') %}<div class="invalid-feedback">{{ errors['description'] }}</div>{% endif %}</div>
+  {% for k, l in [('steps','Steps to reproduce'),('expected','Expected result'),('actual','Actual result')] %}
+  <div class="mb-3"><label class="form-label" for="{{ k }}">{{ l }}</label><textarea class="form-control" id="{{ k }}" name="{{ k }}" rows="2">{{ v.get(k, bug[k] if bug else '') or '' }}</textarea></div>{% endfor %}
+  <div class="row">
+    <div class="col-md-4 mb-3"><label class="form-label" for="project_id">Project</label>
+      <select class="form-select {{ 'is-invalid' if errors.get('project_id') }}" id="project_id" name="project_id">
+      {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if (v.get('project_id') or (bug.project_id if bug else ''))|string == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4 mb-3"><label class="form-label" for="category">Category</label>
+      <select class="form-select" id="category" name="category">{% for c in ['functional','ui','performance','security','data_loss','outage'] %}<option {{ 'selected' if (v.get('category') or (bug.category if bug else ''))==c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-4 mb-3"><label class="form-label" for="environment">Environment</label>
+      <select class="form-select" id="environment" name="environment">{% for c in ['production','staging','dev'] %}<option {{ 'selected' if (v.get('environment') or (bug.environment if bug else ''))==c }}>{{ c }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="row">
+    {% for k, l in [('severity','Severity (1-5)'),('impact','Impact (1-5)'),('urgency','Urgency (1-5)'),('reproducibility','Reproducibility (1-5)')] %}
+    <div class="col-6 col-md-3 mb-3"><label class="form-label" for="{{ k }}">{{ l }}</label>
+      <select class="form-select {{ 'is-invalid' if errors.get(k) }}" id="{{ k }}" name="{{ k }}">{% for n in range(1,6) %}<option {{ 'selected' if (v.get(k) or (bug[k] if bug else 3))|string == n|string }}>{{ n }}</option>{% endfor %}</select>
+      {% if errors.get(k) %}<div class="invalid-feedback">{{ errors[k] }}</div>{% endif %}</div>{% endfor %}
+  </div>
+  {{ field('affected_users', 'Affected users (estimate)', v, errors, 'number', bug) }}
+  <button class="btn btn-primary">Save bug</button>
+</form>
+<script>
+const box = document.getElementById('dups'); let timer;
+function check() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const title = document.getElementById('title').value, description = document.getElementById('description').value;
+    if (title.length + description.length < 15) { box.classList.add('d-none'); return; }
+    const r = await fetch('{{ url_for("bugs.check_duplicates") }}', {method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name=csrf-token]').content},
+      body: JSON.stringify({title, description, exclude_id: {{ bug.id if bug else 'null' }}})});
+    const hits = r.ok ? await r.json() : [];
+    box.classList.toggle('d-none', !hits.length);
+    box.replaceChildren(document.createTextNode('Possible duplicates: '), ...hits.flatMap(h => {
+      const a = document.createElement('a'); a.href = '/bugs/' + h.id; a.target = '_blank';
+      a.textContent = '#' + h.id + ' ' + h.title + ' (' + Math.round(h.score * 100) + '% similar)';
+      return [a, document.createTextNode('  ')];
+    }));
+  }, 400);
+}
+['title','description'].forEach(id => document.getElementById(id).addEventListener('input', check));
+</script>
+{% endblock %}

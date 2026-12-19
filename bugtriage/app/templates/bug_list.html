@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="h4">All bugs</h1>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-4"><input class="form-control" name="q" value="{{ args.get('q','') }}" placeholder="Search title or description" aria-label="Search"></div>
+  <div class="col-md-2"><select class="form-select" name="status" aria-label="Status"><option value="">Any status</option>
+    {% for s in ['Open','Triaged','In Progress','Resolved','Closed','Reopened'] %}<option {{ 'selected' if args.get('status') == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="project_id" aria-label="Project"><option value="">Any project</option>
+    {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if args.get('project_id')|string == p.id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="assignee_id" aria-label="Assignee"><option value="">Anyone</option>
+    {% for d in developers %}<option value="{{ d.id }}" {{ 'selected' if args.get('assignee_id')|string == d.id|string }}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="source" aria-label="Source"><option value="">Any source</option>
+    <option value="manual" {{ 'selected' if args.get('source') == 'manual' }}>Manual</option><option value="automated" {{ 'selected' if args.get('source') == 'automated' }}>Automated</option></select></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Filter</button></div>
+</form>
+<table class="table table-hover bg-white align-middle">
+<thead><tr><th>ID</th><th>Title</th><th>Priority</th><th>Score</th><th>Status</th><th>Assignee</th><th>Source</th></tr></thead><tbody>
+{% for b in bugs %}<tr><td>#{{ b.id }}</td><td><a href="{{ url_for('bugs.detail', bug_id=b.id) }}">{{ b.title }}</a></td>
+<td>{{ badge(b.effective_priority) }}</td><td>{{ b.priority_score }}</td><td>{{ b.status }}</td><td>{{ b.assignee.name if b.assignee else 'Unassigned' }}</td><td>{{ b.source }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-center text-muted py-4">No bugs match these filters.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

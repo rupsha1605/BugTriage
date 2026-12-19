@@ -1,0 +1,4 @@
+{% from "automation/_m.html" import st %}
+<table class="table table-sm bg-white"><thead><tr><th>Run</th><th>Suite</th><th>Status</th><th>Passed</th><th>Failed</th><th>Flaky</th><th>Skipped</th><th>Duration</th><th>Started</th></tr></thead><tbody>
+{% for r in runs %}<tr><td><a href="{{ url_for('automation.run_detail', rid=r.id) }}">#{{ r.id }}</a>{% if r.retest_bug_id %} <span class="badge bg-info text-dark">retest #{{ r.retest_bug_id }}</span>{% endif %}</td><td>{{ r.suite.name }}</td><td>{{ st(r.status) }}</td><td>{{ r.passed }}</td><td>{{ r.failed }}</td><td>{{ r.flaky }}</td><td>{{ r.skipped }}</td><td>{{ r.duration_s ~ ' s' if r.duration_s is not none else '–' }}</td><td class="small">{{ r.created_at.strftime('%d %b %H:%M') }}</td></tr>
+{% else %}<tr><td colspan="9" class="text-center text-muted py-3">No runs yet.</td></tr>{% endfor %}</tbody></table>

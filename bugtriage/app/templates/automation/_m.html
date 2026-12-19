@@ -1,0 +1,2 @@
+{% macro st(s) %}{% set c = {'passed':'success','failed':'danger','flaky':'warning text-dark','skipped':'secondary','completed':'success','running':'primary','queued':'secondary','error':'danger','pending':'warning text-dark','confirmed':'success','rejected':'secondary','linked':'info text-dark'}.get(s,'secondary') %}<span class="badge bg-{{ c }}">{{ s }}</span>{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}

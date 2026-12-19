@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4">Automated test failures</h1>
+<p class="text-muted">Failures stay here until a person verifies them. Only then do they become bugs.</p>
+<table class="table bg-white align-middle"><thead><tr><th>Test</th><th>Error</th><th>Env</th><th>Suggested</th><th>Status</th><th></th></tr></thead><tbody>
+{% for f in failures %}<tr><td>{{ f.suite }} :: {{ f.test_name }}<div class="small text-muted">{{ f.build_id or '' }}</div></td>
+<td class="small">{{ f.error_message[:140] }}{% if f.similar_bug_id %}<div class="text-warning-emphasis">Similar to <a href="{{ url_for('bugs.detail', bug_id=f.similar_bug_id) }}">#{{ f.similar_bug_id }}</a></div>{% endif %}</td>
+<td>{{ f.environment }}</td><td>{{ f.recommended_priority }}</td><td>{{ f.status }}{% if f.related_bug_id %} (<a href="{{ url_for('bugs.detail', bug_id=f.related_bug_id) }}">#{{ f.related_bug_id }}</a>){% endif %}</td>
+<td>{% if f.status == 'pending' and current_user.role in ['admin','manager','tester'] %}
+<form method="post" action="{{ url_for('bugs.promote_failure', fid=f.id) }}" class="d-flex gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<select name="project_id" class="form-select form-select-sm" aria-label="Project">{% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+<button class="btn btn-sm btn-primary">Verify as bug</button></form>
+<form method="post" action="{{ url_for('bugs.dismiss_failure', fid=f.id) }}" class="mt-1" onsubmit="return confirm('Dismiss this failure?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Dismiss</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No failures received yet. POST to /api/test-failures.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

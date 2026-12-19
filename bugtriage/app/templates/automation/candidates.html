@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st %}{% from "_macros.html" import badge %}
+{% block content %}
+<h1 class="h4">Bug candidates</h1>
+<div class="mb-3">{% for k in ['pending','confirmed','linked','rejected','all'] %}<a class="btn btn-sm {{ "btn-dark" if k == cur else "btn-outline-secondary" }}" href="{{ url_for('automation.candidates', status=k) }}">{{ k|capitalize }}</a> {% endfor %}</div>
+<table class="table bg-white align-middle"><thead><tr><th>#</th><th>Candidate</th><th>Suggested</th><th>Seen</th><th>Status</th></tr></thead><tbody>
+{% for c in rows %}<tr><td>{{ c.id }}</td><td><a href="{{ url_for('automation.candidate', cid=c.id) }}">{{ c.title }}</a><div class="small text-muted">{{ c.suite_name }} · {{ c.module }}{% if c.dup_list %} · <span class="text-warning-emphasis">possible duplicate of #{{ c.dup_list[0].id }}</span>{% endif %}</div></td>
+<td>{{ badge(c.suggested_priority) }} <span class="small text-muted">{{ c.priority_score }}</span></td><td>{{ c.occurrences }}× · last {{ c.last_seen.strftime('%d %b %H:%M') }}</td><td>{{ st(c.status) }}</td></tr>
+{% else %}<tr><td colspan="5" class="text-center text-muted py-4">Nothing here.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st, csrf %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><h1 class="h4">Automated bug detection</h1>
+  <div><a class="btn btn-outline-primary btn-sm" href="{{ url_for('automation.candidates') }}">Candidates {% if pending %}<span class="badge bg-warning text-dark">{{ pending }}</span>{% endif %}</a>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('automation.runs') }}">All runs</a>
+  {% if current_user.role in ['admin','manager'] %}<a class="btn btn-primary btn-sm" href="{{ url_for('automation.target_new') }}">Add test target</a>{% endif %}</div></div>
+<p class="text-muted">A failed test is only a <strong>detected failure</strong>. It becomes a <strong>candidate</strong> if the rules allow it, and a <strong>confirmed bug</strong> only after a person reviews it.</p>
+{% for t in targets %}<div class="card card-body mb-3">
+  <div class="d-flex justify-content-between"><div><strong>{{ t.name }}</strong> <span class="badge bg-secondary">{{ t.environment }}</span>
+    {% if not t.authorized %}<span class="badge bg-danger">not authorized</span>{% endif %}<div class="small text-muted">{{ t.base_url }} · {{ t.project.name }} · timeout {{ t.timeout_ms }} ms · {{ t.retries }} retries</div></div>
+    {% if current_user.role in ['admin','manager'] %}<a class="btn btn-sm btn-outline-secondary align-self-start" href="{{ url_for('automation.target_edit', tid=t.id) }}">Edit</a>{% endif %}</div>
+  <ul class="mt-2 mb-2">{% for s in t.suites %}<li><a href="{{ url_for('automation.suite', sid=s.id) }}">{{ s.name }}</a> ({{ s.cases|length }} tests){% if not s.enabled %} <span class="badge bg-secondary">disabled</span>{% endif %}</li>{% else %}<li class="text-muted">No suites yet.</li>{% endfor %}</ul>
+  {% if current_user.role in ['admin','manager'] %}<div class="d-flex gap-2 flex-wrap">
+    <form method="post" action="{{ url_for('automation.suite_new', tid=t.id) }}" class="d-flex gap-1">{{ csrf() }}<input class="form-control form-control-sm" name="name" placeholder="New suite name" aria-label="New suite name" required><button class="btn btn-sm btn-outline-primary">Add suite</button></form>
+    <form method="post" action="{{ url_for('automation.starter', tid=t.id) }}">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary">Add demo starter suite</button></form></div>{% endif %}
+</div>{% else %}<div class="card card-body text-muted">No test targets yet. {% if current_user.role in ['admin','manager'] %}Add one for an application you own or are authorized to test.{% else %}Ask an admin or manager to add one.{% endif %}</div>{% endfor %}
+<h2 class="h5 mt-4">Recent runs</h2>
+{% include "automation/_runs_table.html" %}
+{% endblock %}

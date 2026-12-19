@@ -1,0 +1,4 @@
+{% macro sev(s) %}{% set c = {'Critical':'danger','High':'warning text-dark','Medium':'info text-dark','Low':'secondary','Informational':'light text-dark border'}.get(s,'secondary') %}<span class="badge bg-{{ c }}">{{ s }}</span>{% endmacro %}
+{% macro conf(c) %}<span class="badge bg-{{ {'High':'success','Medium':'primary','Low':'secondary'}.get(c,'secondary') }}">{{ c }} confidence</span>{% endmacro %}
+{% macro st(s) %}<span class="badge bg-{{ {'completed':'success','running':'primary','queued':'secondary','failed':'danger','cancelled':'warning text-dark','pending':'warning text-dark','confirmed':'success','rejected':'secondary','linked':'info text-dark'}.get(s,'secondary') }}">{{ s }}</span>{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}

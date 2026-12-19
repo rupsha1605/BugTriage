@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "automation/_m.html" import st, csrf %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start"><div><h1 class="h4">{{ s.name }} {% if not s.enabled %}<span class="badge bg-secondary">disabled</span>{% endif %}</h1>
+  <p class="text-muted">{{ s.target.name }} · {{ s.target.base_url }} · {{ s.target.environment }}{% if not s.target.authorized %} · <span class="text-danger">target not authorized</span>{% endif %}</p></div>
+  <div class="d-flex gap-2">{% if current_user.role in ['admin','manager','tester','developer'] %}<form method="post" action="{{ url_for('automation.run_suite', sid=s.id) }}">{{ csrf() }}<button class="btn btn-primary btn-sm">Run suite</button></form>{% endif %}
+  {% if current_user.role in ['admin','manager'] %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('automation.case_new', sid=s.id) }}">Add test</a>
+  <form method="post" action="{{ url_for('automation.suite_toggle', sid=s.id) }}">{{ csrf() }}<button class="btn btn-outline-secondary btn-sm">{{ 'Disable' if s.enabled else 'Enable' }} suite</button></form>{% endif %}</div></div>
+<table class="table bg-white align-middle"><thead><tr><th>Test</th><th>Module</th><th>Scenario</th><th>Enabled</th><th></th></tr></thead><tbody>
+{% for c in s.cases %}<tr><td>{{ c.name }}{% if c.description %}<div class="small text-muted">{{ c.description }}</div>{% endif %}</td><td>{{ c.module }}</td><td class="small">{{ c.scenario }}</td><td>{{ 'Yes' if c.enabled else 'No' }}</td>
+<td class="text-end text-nowrap">{% if current_user.role in ['admin','manager','tester','developer'] %}<form method="post" action="{{ url_for('automation.run_case', cid=c.id) }}" class="d-inline">{{ csrf() }}<button class="btn btn-sm btn-outline-primary">Run</button></form>{% endif %}
+{% if current_user.role in ['admin','manager'] %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('automation.case_edit', cid=c.id) }}">Edit</a>
+<form method="post" action="{{ url_for('automation.case_toggle', cid=c.id) }}" class="d-inline">{{ csrf() }}<button class="btn btn-sm btn-outline-secondary">{{ 'Disable' if c.enabled else 'Enable' }}</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="text-center text-muted py-3">No tests in this suite.</td></tr>{% endfor %}</tbody></table>
+<h2 class="h5">Previous runs</h2>{% set runs = runs %}{% include "automation/_runs_table.html" %}
+{% endblock %}

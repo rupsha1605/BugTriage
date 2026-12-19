@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start">
+  <h1 class="h4">#{{ bug.id }} {{ bug.title }}</h1>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('bugs.edit', bug_id=bug.id) }}">Edit</a>
+</div>
+<p class="text-muted">{{ bug.project.name }} · {{ bug.status }} · reported by {{ bug.reporter.name }} · {{ bug.environment }} · {{ bug.category }}
+{% if bug.duplicate_of_id %}· duplicate of <a href="{{ url_for('bugs.detail', bug_id=bug.duplicate_of_id) }}">#{{ bug.duplicate_of_id }}</a>{% endif %}</p>
+<div class="row g-3">
+<div class="col-lg-8">
+  <div class="card card-body mb-3"><p>{{ bug.description }}</p>
+    {% for k, l in [('steps','Steps to reproduce'),('expected','Expected'),('actual','Actual')] %}{% if bug[k] %}<h2 class="h6">{{ l }}</h2><p style="white-space:pre-wrap">{{ bug[k] }}</p>{% endif %}{% endfor %}</div>
+  {% if scan_findings %}
+  <div class="card card-body mb-3"><h2 class="h6">Website scan findings <span class="badge bg-secondary">{{ bug.source }}</span></h2>
+    {% for f in scan_findings %}<div class="small mb-1"><a href="{{ url_for('scanner.finding', fid=f.id) }}">#{{ f.id }} {{ f.title }}</a> · {{ f.effective_severity }} severity · {{ f.confidence }} confidence · seen in {{ f.scans_seen }} scan(s), {{ f.occurrence_count }} occurrence(s)
+      {% if bug.resolved_at and bug.status in ['Resolved','Closed'] and f.last_seen_at > bug.resolved_at %}<span class="text-danger"> · observed again after this bug was resolved</span>{% endif %}</div>{% endfor %}</div>
+  {% endif %}
+  {% if auto %}
+  <div class="card card-body mb-3"><h2 class="h6">Automated detection <span class="badge bg-secondary">{{ bug.source }}</span></h2>
+    <p class="small text-muted mb-2">{{ auto|selectattr('status','equalto','failed')|list|length }} failing and {{ auto|selectattr('status','equalto','passed')|list|length }} passing result(s) linked.
+      First seen {{ auto[-1].created_at.strftime('%d %b %H:%M') }}, latest {{ auto[0].created_at.strftime('%d %b %H:%M') }}.</p>
+    {% if auto[0].status == 'failed' and bug.status in ['Resolved','Closed'] %}<div class="alert alert-danger py-1 small">The latest automated run failed after this bug was marked {{ bug.status }}. Consider reopening it.</div>
+    {% elif auto[0].status == 'passed' and bug.status == 'Resolved' %}<div class="alert alert-success py-1 small">The latest automated retest passed. A person can now close this bug.</div>{% endif %}
+    <table class="table table-sm mb-2"><tbody>{% for r in auto[:8] %}<tr><td><a href="{{ url_for('automation.result', rid=r.id) }}">Result #{{ r.id }}</a></td><td>{{ r.status }}</td><td>{{ r.category or '' }}</td><td class="small text-muted">run #{{ r.run_id }}, {{ r.created_at.strftime('%d %b %H:%M') }}</td></tr>{% endfor %}</tbody></table>
+    {% if current_user.role in ['admin','manager','tester','developer'] %}<form method="post" action="{{ url_for('automation.retest_bug', bug_id=bug.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary">Re-run associated tests</button></form>{% endif %}</div>
+  {% endif %}
+  <div class="card card-body mb-3"><h2 class="h6">Comments</h2>
+    {% for c in bug.comments %}<div class="mb-2"><strong>{{ c.user.name }}</strong> <span class="text-muted small">{{ c.created_at.strftime('%d %b %H:%M') }}</span><br>{{ c.body }}</div>
+    {% else %}<p class="text-muted">No comments yet.</p>{% endfor %}
+    <form method="post" action="{{ url_for('bugs.comment', bug_id=bug.id) }}">{{ csrf() }}
+      <label class="visually-hidden" for="body">Comment</label><textarea class="form-control mb-2" id="body" name="body" rows="2" required></textarea><button class="btn btn-sm btn-primary">Add comment</button></form></div>
+  <div class="card card-body"><h2 class="h6">History</h2>
+    <table class="table table-sm mb-0"><tbody>{% for h in bug.history | reverse %}<tr><td class="small text-muted">{{ h.created_at.strftime('%d %b %H:%M') }}</td><td>{{ h.user.name if h.user else 'system' }}</td><td>{{ h.field }}: {{ h.old_value or '–' }} → {{ h.new_value or '–' }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="col-lg-4">
+  <div class="card card-body mb-3"><h2 class="h6">Recommended priority {{ badge(a.level) }} <span class="text-muted">{{ a.score }} / 5</span></h2>
+    {% if bug.override_priority %}<p>Overridden to {{ badge(bug.override_priority) }}</p>{% endif %}
+    <table class="table table-sm"><thead><tr><th>Factor</th><th>Value</th><th>Weight</th><th>Points</th></tr></thead><tbody>
+    {% for f in a.factors %}<tr><td>{{ f.name }}</td><td>{{ f.value }}</td><td>{{ f.weight }}</td><td>{{ f.points }}</td></tr>{% endfor %}</tbody></table>
+    {% for e in a.escalations %}<div class="alert alert-warning py-1 small mb-1">{{ e }}</div>{% endfor %}
+    <p class="small mt-2 mb-0"><strong>Suggested action:</strong> {{ a.action }}<br>{% if a.overdue %}<span class="text-danger">SLA overdue (was due {{ a.sla_due.strftime('%d %b %H:%M') }}).</span>{% elif bug.unresolved %}SLA due {{ a.sla_due.strftime('%d %b %H:%M') }}.{% endif %}</p></div>
+  {% if current_user.role in ['admin','manager','developer'] and transitions %}
+  <form class="card card-body mb-3" method="post" action="{{ url_for('bugs.set_status', bug_id=bug.id) }}">{{ csrf() }}
+    <label class="form-label" for="status">Change status</label><select class="form-select mb-2" id="status" name="status">{% for t in transitions %}<option>{{ t }}</option>{% endfor %}</select><button class="btn btn-sm btn-primary">Update status</button></form>{% endif %}
+  {% if current_user.role in ['admin','manager'] %}
+  <form class="card card-body mb-3" method="post" action="{{ url_for('bugs.assign', bug_id=bug.id) }}">{{ csrf() }}
+    <label class="form-label" for="assignee_id">Assign to</label><select class="form-select mb-2" id="assignee_id" name="assignee_id"><option value="">Unassigned</option>
+    {% for d in developers %}<option value="{{ d.id }}" {{ 'selected' if bug.assignee_id == d.id }}>{{ d.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-primary">Save assignment</button></form>
+  <form class="card card-body mb-3" method="post" action="{{ url_for('bugs.override', bug_id=bug.id) }}">{{ csrf() }}
+    <label class="form-label" for="priority">Override priority</label><select class="form-select mb-2" id="priority" name="priority"><option value="">Clear override</option>{% for l in levels %}<option>{{ l }}</option>{% endfor %}</select>
+    <label class="form-label" for="reason">Reason</label><input class="form-control mb-2" id="reason" name="reason" required minlength="5"><button class="btn btn-sm btn-outline-primary">Save override</button></form>{% endif %}
+  <div class="card card-body mb-3"><h2 class="h6">Possible duplicates</h2>
+    {% for s, score in similar %}<div class="small"><a href="{{ url_for('bugs.detail', bug_id=s.id) }}">#{{ s.id }} {{ s.title }}</a> ({{ (score*100)|round|int }}%)</div>{% else %}<p class="text-muted small mb-1">None found.</p>{% endfor %}
+    <form method="post" action="{{ url_for('bugs.mark_duplicate', bug_id=bug.id) }}" class="d-flex gap-1 mt-2" onsubmit="return confirm('Close this bug as a duplicate?')">{{ csrf() }}
+      <label class="visually-hidden" for="duplicate_of_id">Original bug ID</label><input class="form-control form-control-sm" id="duplicate_of_id" name="duplicate_of_id" type="number" placeholder="Original bug ID"><button class="btn btn-sm btn-outline-secondary">Mark duplicate</button></form></div>
+</div></div>
+{% endblock %}
